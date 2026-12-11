@@ -1,0 +1,7 @@
+size = 6
+perspective = "black"
+top_left = "g3"
+fen = "1r3qk1/1bp1n2p/2p1prp1/p1PpN3/P2P2P1/2N5/QP3P1P/R2R2K1 w - - 2 21"
+start = "d8"
+end = "f8"
+annotation = "blunder"

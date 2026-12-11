@@ -1,0 +1,224 @@
+use std::{collections::BTreeMap, fmt::Write};
+
+use resvg::{
+    tiny_skia::{Color, Paint, Pixmap, Rect, Transform},
+    usvg,
+};
+
+use crate::annotation::Annotation;
+use crate::board::{Area, Position, Square};
+
+const COORDINATE_GLYPHS: &str = include_str!("../assets/coordinates/glyphs.svg");
+
+// Staunty pieces use a 50-unit canvas and a 27.2-unit baseline on most pieces.
+const PAWN_SCALE: f32 = 27.2 / 25.706;
+
+const PIECES: [(u8, &str); 12] = [
+    (b'P', include_str!("../assets/pieces/staunty/wP.svg")),
+    (b'N', include_str!("../assets/pieces/staunty/wN.svg")),
+    (b'B', include_str!("../assets/pieces/staunty/wB.svg")),
+    (b'R', include_str!("../assets/pieces/staunty/wR.svg")),
+    (b'Q', include_str!("../assets/pieces/staunty/wQ.svg")),
+    (b'K', include_str!("../assets/pieces/staunty/wK.svg")),
+    (b'p', include_str!("../assets/pieces/staunty/bP.svg")),
+    (b'n', include_str!("../assets/pieces/staunty/bN.svg")),
+    (b'b', include_str!("../assets/pieces/staunty/bB.svg")),
+    (b'r', include_str!("../assets/pieces/staunty/bR.svg")),
+    (b'q', include_str!("../assets/pieces/staunty/bQ.svg")),
+    (b'k', include_str!("../assets/pieces/staunty/bK.svg")),
+];
+
+pub struct Colors {
+    dark: Color,
+    light: Color,
+}
+
+impl Colors {
+    pub fn new(dark: &str, light: &str) -> Result<Self, String> {
+        Ok(Self {
+            dark: parse_hex(dark).map_err(|error| format!("dark-color: {error}"))?,
+            light: parse_hex(light).map_err(|error| format!("light-color: {error}"))?,
+        })
+    }
+
+    const fn at(&self, square: Square) -> Color {
+        if square.is_dark() {
+            self.dark
+        } else {
+            self.light
+        }
+    }
+}
+
+fn parse_hex(value: &str) -> Result<Color, String> {
+    if let Some(hex) = value.strip_prefix('#')
+        && hex.len() == 6
+        && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        let rgb = u32::from_str_radix(hex, 16).expect("six hex digits fit in u32");
+        let [_, red, green, blue] = rgb.to_be_bytes();
+        return Ok(Color::from_rgba8(red, green, blue, 255));
+    }
+    Err(format!("invalid color {value:?}; expected #RRGGBB"))
+}
+
+pub fn draw(
+    width: u32,
+    area: &Area,
+    position: &Position,
+    colors: &Colors,
+    coordinates: bool,
+    annotation: Option<Annotation>,
+) -> Result<Pixmap, String> {
+    let size = u16::try_from(area.size).expect("board size is at most eight");
+    let width = u16::try_from(width)
+        .ok()
+        .filter(|width| (size..=16_384).contains(width))
+        .ok_or_else(|| format!("width must be between {size} and 16384 pixels, got {width}"))?;
+    let mut image =
+        Pixmap::new(u32::from(width), u32::from(width)).ok_or("could not allocate image")?;
+    let options = usvg::Options::default();
+    let pieces: BTreeMap<_, _> = PIECES
+        .into_iter()
+        .map(|(piece, svg)| {
+            usvg::Tree::from_str(svg, &options)
+                .map(|tree| (piece, tree))
+                .map_err(|error| format!("invalid SVG for piece {}: {error}", char::from(piece)))
+        })
+        .collect::<Result<_, _>>()?;
+
+    let mut labels = if coordinates {
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{width}">{COORDINATE_GLYPHS}"#
+        )
+    } else {
+        String::new()
+    };
+    let mut badge = None;
+    let piece_scale = f32::from(width) / f32::from(size) * 0.92 / 50.0;
+    // Integer boundaries distribute leftover pixels without gaps.
+    let boundary = |index| {
+        let pixel = u32::from(width) * u32::from(index) / u32::from(size);
+        f32::from(u16::try_from(pixel).expect("boundary is within the image"))
+    };
+    for row in 0..size {
+        let top = boundary(row);
+        let bottom = boundary(row + 1);
+        let baseline = (bottom - top).mul_add(-0.132, bottom);
+        for column in 0..size {
+            let square = area.square(usize::from(column), usize::from(row));
+            let left = boundary(column);
+            let right = boundary(column + 1);
+            let rect = Rect::from_ltrb(left, top, right, bottom).expect("non-empty square");
+            let cell = rect.width().min(rect.height());
+            let mut color = colors.at(square);
+            if let Some(mark) = annotation {
+                if square == mark.start || square == mark.end {
+                    color = mark.classification.color();
+                }
+                if square == mark.end {
+                    badge = Some((rect, row == 0 || column == size - 1));
+                }
+            }
+            let mut paint = Paint::default();
+            paint.set_color(color);
+            image.fill_rect(rect, &paint, Transform::identity(), None);
+
+            if let Some(piece) = position[square.rank][square.file] {
+                let scale = if matches!(piece, b'P' | b'p') {
+                    piece_scale * PAWN_SCALE
+                } else {
+                    piece_scale
+                };
+                draw_piece(&mut image, &pieces[&piece], rect, baseline, scale);
+            }
+            if coordinates {
+                let ink = if square.is_dark() {
+                    "#282f3f"
+                } else {
+                    "#667188"
+                };
+                let scale = cell * 0.19 / 2048.0; // Liberation Sans units per em.
+                let inset = cell * 0.035;
+                if column == 0 {
+                    label(
+                        &mut labels,
+                        char::from(b"12345678"[square.rank]),
+                        left + inset,
+                        top + inset,
+                        scale,
+                        ink,
+                    );
+                }
+                if row == size - 1 {
+                    label(
+                        &mut labels,
+                        char::from(b"abcdefgh"[square.file]),
+                        right - inset,
+                        cell.mul_add(-0.055, bottom),
+                        scale,
+                        ink,
+                    );
+                }
+            }
+        }
+    }
+
+    if coordinates {
+        labels.push_str("</svg>");
+        let labels = usvg::Tree::from_str(&labels, &options)
+            .map_err(|error| format!("could not render coordinates: {error}"))?;
+        resvg::render(&labels, Transform::identity(), &mut image.as_mut());
+    }
+    if let (Some(mark), Some((rect, edge))) = (annotation, badge) {
+        draw_badge(&mut image, mark.classification.icon(), rect, edge, &options)?;
+    }
+    Ok(image)
+}
+
+fn draw_piece(image: &mut Pixmap, tree: &usvg::Tree, rect: Rect, baseline: f32, scale: f32) {
+    let bounds = tree.root().abs_stroke_bounding_box();
+    let x = (bounds.left() + bounds.right()).mul_add(-scale, rect.left() + rect.right()) / 2.0;
+    let y = bounds.bottom().mul_add(-scale, baseline);
+    let transform = Transform::from_row(scale, 0.0, 0.0, scale, x, y);
+    resvg::render(tree, transform, &mut image.as_mut());
+}
+
+fn draw_badge(
+    image: &mut Pixmap,
+    svg: &str,
+    rect: Rect,
+    edge: bool,
+    options: &usvg::Options,
+) -> Result<(), String> {
+    let icon = usvg::Tree::from_str(svg, options)
+        .map_err(|error| format!("could not parse annotation icon: {error}"))?;
+    let cell = rect.width().min(rect.height());
+    let size = cell * 0.36;
+    let (x, y) = if edge {
+        (rect.right() - size, rect.top())
+    } else {
+        (
+            cell.mul_add(0.115, rect.right() - size),
+            cell.mul_add(-0.13, rect.top()),
+        )
+    };
+    let transform = Transform::from_row(
+        size / icon.size().width(),
+        0.0,
+        0.0,
+        size / icon.size().height(),
+        x,
+        y,
+    );
+    resvg::render(&icon, transform, &mut image.as_mut());
+    Ok(())
+}
+
+fn label(svg: &mut String, character: char, x: f32, y: f32, scale: f32, ink: &str) {
+    write!(
+        svg,
+        r##"<use href="#coord-{character}" transform="translate({x} {y}) scale({scale})" fill="{ink}"/>"##
+    )
+    .expect("writing to String is infallible");
+}

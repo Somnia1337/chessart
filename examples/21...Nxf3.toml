@@ -1,0 +1,7 @@
+size = 6
+perspective = "black"
+top_left = "h1"
+fen = "3rr1k1/p4ppp/1pp5/5b2/1P5q/2Q2n2/P1P3PB/RN2R2K w - - 0 22"
+start = "e5"
+end = "f3"
+annotation = "brilliant"
