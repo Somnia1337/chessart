@@ -83,6 +83,15 @@ impl Area {
         })
     }
 
+    pub fn center(&self, square: Square) -> (f32, f32) {
+        let (column, row) = self.perspective.orient(square.file, square.rank);
+        let offset = |index: usize, origin: usize| {
+            let delta = i16::try_from(index).unwrap() - i16::try_from(origin).unwrap();
+            f32::from(delta) + 0.5
+        };
+        (offset(column, self.left), offset(row, self.top))
+    }
+
     pub const fn square(&self, column: usize, row: usize) -> Square {
         let (file, rank) = self.perspective.orient(self.left + column, self.top + row);
         Square { file, rank }

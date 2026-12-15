@@ -1,4 +1,5 @@
 mod annotation;
+mod arrow;
 mod board;
 mod render;
 
@@ -8,7 +9,7 @@ use clap::{Args, Parser};
 use serde::Deserialize;
 
 #[derive(Parser)]
-#[command(version, about = "Render a chess position as a square PNG")]
+#[command(version, about = "Render a chess position as a square PNG or SVG")]
 struct Cli {
     /// Read options from a TOML file. CLI options take priority.
     #[arg(short, long, value_name = "PATH")]
@@ -54,7 +55,7 @@ struct Options {
     #[arg(long)]
     fen: Option<String>,
 
-    /// Output PNG path (default: board.png).
+    /// Output path (.svg for SVG, otherwise PNG, default: board.png).
     #[arg(short, long, value_name = "PATH")]
     output: Option<PathBuf>,
 
@@ -69,6 +70,10 @@ struct Options {
     /// Chess.com classification for the move.
     #[arg(long, value_enum)]
     annotation: Option<annotation::Classification>,
+
+    /// Draw an arrow, e.g. e2e4 or g1f3:blue. Repeat for multiple arrows.
+    #[arg(long = "arrow", value_name = "FROMTO[:COLOR]")]
+    arrows: Vec<String>,
 }
 
 fn run(cli: Cli) -> Result<(), String> {
@@ -83,6 +88,15 @@ fn run(cli: Cli) -> Result<(), String> {
     };
 
     let args = cli.options;
+    let arrows = if args.arrows.is_empty() {
+        file.arrows
+    } else {
+        args.arrows
+    };
+    let arrows = arrows
+        .iter()
+        .map(|value| arrow::Arrow::parse(value))
+        .collect::<Result<Vec<_>, _>>()?;
     let annotation = annotation::Annotation::new(
         args.start.or(file.start).as_deref(),
         args.end.or(file.end).as_deref(),
@@ -110,11 +124,18 @@ fn run(cli: Cli) -> Result<(), String> {
         .output
         .or(file.output)
         .unwrap_or_else(|| PathBuf::from("board.png"));
-    render::draw(width, &area, &position, &colors, coordinates, annotation)?
-        .save_png(&output)
-        .map_err(|error| format!("{}: {error}", output.display()))?;
-
-    Ok(())
+    render::draw(
+        &output,
+        width,
+        &area,
+        &position,
+        &colors,
+        &render::Overlay {
+            coordinates,
+            annotation,
+            arrows: &arrows,
+        },
+    )
 }
 
 fn main() -> ExitCode {
