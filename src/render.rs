@@ -222,10 +222,15 @@ pub fn draw(
             let mut color = colors.at(square);
             if let Some(mark) = overlay.annotation {
                 if square == mark.start || square == mark.end {
-                    color = mark.classification.color();
+                    color = mark.classification.map_or_else(
+                        || Color::from_rgba8(192, 183, 100, 255),
+                        |kind| kind.color(),
+                    );
                 }
-                if square == mark.end {
-                    badge = Some((rect, row == 0 || column == size - 1));
+                if square == mark.end
+                    && let Some(kind) = mark.classification
+                {
+                    badge = Some((kind.icon(), rect, row == 0 || column == size - 1));
                 }
             }
             image.fill_square(rect, color);
@@ -271,8 +276,8 @@ pub fn draw(
     }
 
     overlay.render(&mut image, area, width, size, &labels)?;
-    if let (Some(mark), Some((rect, edge))) = (overlay.annotation, badge) {
-        draw_badge(&mut image, mark.classification.icon(), rect, edge, &options)?;
+    if let Some((icon, rect, edge)) = badge {
+        draw_badge(&mut image, icon, rect, edge, &options)?;
     }
     image.save(output)
 }

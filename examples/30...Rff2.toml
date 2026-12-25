@@ -1,0 +1,7 @@
+size = 6
+width = 2560
+perspective = "black"
+top_left = "g1"
+fen = "6k1/pp4pp/2p5/3p4/1P1Q2b1/1KP5/P3rr2/7R w - - 5 31"
+move = "f8f2:brilliant"
+coordinates = false

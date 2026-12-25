@@ -165,3 +165,31 @@ pub fn parse_fen(fen: &str) -> Result<Position, String> {
 
     Ok(position)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fen_validates_all_six_fields() {
+        for fen in [
+            "8/8/8/8/8/8/8/8 w Kq e6 0 1",
+            "8/8/8/8/8/8/8/8 b - a3 12 27",
+        ] {
+            assert!(parse_fen(fen).is_ok(), "{fen}");
+        }
+        for fen in [
+            "8/8/8/8/8/8/8 w - - 0 1",
+            "8/8/8/8/8/8/8/44 w - - 0 1",
+            "8/8/8/8/8/8/8/7 w - - 0 1",
+            "8/8/8/8/8/8/8/7x w - - 0 1",
+            "8/8/8/8/8/8/8/8 x - - 0 1",
+            "8/8/8/8/8/8/8/8 w KK - 0 1",
+            "8/8/8/8/8/8/8/8 b - a6 0 1",
+            "8/8/8/8/8/8/8/8 w - - -1 1",
+            "8/8/8/8/8/8/8/8 w - - 0 0",
+        ] {
+            assert!(parse_fen(fen).is_err(), "{fen}");
+        }
+    }
+}

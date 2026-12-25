@@ -1,6 +1,6 @@
 # 走棋标记
 
-`start`、`end`、`annotation` 同时填写。命令行对应 `--start e3 --end e2 --annotation brilliant`。裁剪时只绘制可见格上的底色和角标。
+省略 `move` 时不标记走棋。`--move e2e4` 用黄色高亮起终点。`--move e2e4:brilliant` 使用评注底色，并在终点绘制角标。TOML 写作 `move = "e2e4:brilliant"`。每步最多指定一个评注。支持 UCI 升变后缀，如 `e7e8q`。走棋标记只影响绘图，不校验走法合法性，也不改变 FEN 局面。裁剪时只绘制可见格上的底色和角标。
 
 | 标记 | 棋盘底色 | 官方帮助中心图标底色 |
 | --- | --- | --- |

@@ -4,6 +4,20 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-25
+
+### Changed
+
+- **不兼容变更**：CLI 和 TOML 使用单个 `move` 替代 `start`、`end` 和 `annotation`。例如，将 `--start e5 --end f3 --annotation brilliant` 改为 `--move e5f3:brilliant`，TOML 改为 `move = "e5f3:brilliant"`。旧参数和配置键不再接受。
+- 迁移示例配置，更新 `20...Qf8` 的镜像箭头示意图。
+
+### Added
+
+- 支持只高亮走棋起终点，如 `--move e2e4`。可带 UCI 升变后缀，如 `e7e8q`。
+- 马步箭头支持 `:mirror`，先走 1 格再转弯走 2 格。其他箭头忽略该后缀。
+- 新增 [30...Rff2 示例](examples/30...Rff2.toml)，展示隐藏坐标的黑方视角裁剪。
+- 新增系统测试，覆盖 CLI、TOML、图像渲染和错误处理，并补充 FEN 校验测试。
+
 ## 0.2.0 - 2026-12-15
 
 ### Added

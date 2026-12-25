@@ -1,11 +1,9 @@
 use clap::ValueEnum;
 use resvg::tiny_skia::Color;
-use serde::Deserialize;
 
 use crate::board::Square;
 
-#[derive(Clone, Copy, Deserialize, ValueEnum)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, ValueEnum)]
 pub enum Classification {
     Brilliant,
     Great,
@@ -56,23 +54,63 @@ impl Classification {
 pub struct Annotation {
     pub start: Square,
     pub end: Square,
-    pub classification: Classification,
+    pub classification: Option<Classification>,
 }
 
 impl Annotation {
-    pub fn new(
-        start: Option<&str>,
-        end: Option<&str>,
-        classification: Option<Classification>,
-    ) -> Result<Option<Self>, String> {
-        match (start, end, classification) {
-            (None, None, None) => Ok(None),
-            (Some(start), Some(end), Some(classification)) => Ok(Some(Self {
-                start: Square::parse(start).map_err(|error| format!("start: {error}"))?,
-                end: Square::parse(end).map_err(|error| format!("end: {error}"))?,
-                classification,
-            })),
-            _ => Err("start, end, and annotation must be provided together".into()),
+    pub fn parse(value: &str) -> Result<Self, String> {
+        let mut parts = value.splitn(2, ':');
+        let uci = parts.next().unwrap();
+        let invalid = || format!("invalid move {value:?}; expected UCI[:ANNOTATION]");
+        let (squares, promotion) = uci.split_at_checked(4).ok_or_else(invalid)?;
+        let (from, to) = squares.split_at_checked(2).ok_or_else(invalid)?;
+        let start = Square::parse(from)?;
+        let end = Square::parse(to)?;
+        if start == end || !matches!(promotion, "" | "q" | "r" | "b" | "n") {
+            return Err(invalid());
+        }
+        let classification = parts
+            .next()
+            .map(|name| Classification::from_str(name, false))
+            .transpose()?;
+        Ok(Self {
+            start,
+            end,
+            classification,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn optional_classification() {
+        let plain = Annotation::parse("e2e4").unwrap();
+        assert_eq!(plain.start, Square::parse("e2").unwrap());
+        assert_eq!(plain.end, Square::parse("e4").unwrap());
+        assert!(plain.classification.is_none());
+        let promoted = Annotation::parse("e7e8q:brilliant").unwrap();
+        assert!(matches!(
+            promoted.classification,
+            Some(Classification::Brilliant)
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_moves_and_multiple_annotations() {
+        for value in [
+            "",
+            "e2",
+            "e2e2",
+            "e2e9",
+            "e7e8k",
+            "e2e4:",
+            "e2e4:foo",
+            "e2e4:good:best",
+        ] {
+            assert!(Annotation::parse(value).is_err(), "{value}");
         }
     }
 }

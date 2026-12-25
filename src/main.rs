@@ -59,20 +59,12 @@ struct Options {
     #[arg(short, long, value_name = "PATH")]
     output: Option<PathBuf>,
 
-    /// Annotated move's starting square. Set together with end and annotation.
-    #[arg(long, value_name = "SQUARE")]
-    start: Option<String>,
+    /// Highlight one move, e.g. e2e4 or e2e4:brilliant.
+    #[arg(long, value_name = "UCI[:ANNOTATION]")]
+    r#move: Option<String>,
 
-    /// Annotated move's destination square. Place the badge on this square.
-    #[arg(long, value_name = "SQUARE")]
-    end: Option<String>,
-
-    /// Chess.com classification for the move.
-    #[arg(long, value_enum)]
-    annotation: Option<annotation::Classification>,
-
-    /// Draw an arrow, e.g. e2e4 or g1f3:blue. Repeat for multiple arrows.
-    #[arg(long = "arrow", value_name = "FROMTO[:COLOR]")]
+    /// Draw an arrow. Use :mirror for short leg first on knight moves. Repeat for multiple arrows.
+    #[arg(long = "arrow", value_name = "FROMTO[:COLOR][:mirror]")]
     arrows: Vec<String>,
 }
 
@@ -97,11 +89,12 @@ fn run(cli: Cli) -> Result<(), String> {
         .iter()
         .map(|value| arrow::Arrow::parse(value))
         .collect::<Result<Vec<_>, _>>()?;
-    let annotation = annotation::Annotation::new(
-        args.start.or(file.start).as_deref(),
-        args.end.or(file.end).as_deref(),
-        args.annotation.or(file.annotation),
-    )?;
+    let annotation = args
+        .r#move
+        .or(file.r#move)
+        .as_deref()
+        .map(annotation::Annotation::parse)
+        .transpose()?;
 
     let width = args.width.or(file.width).unwrap_or(1920);
     let size = args.size.or(file.size).unwrap_or(8);
