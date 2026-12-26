@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-26
+
+### Added
+
+- 走棋评注新增 `tricky` 和 `forced`，支持命令行 `--move e2e4:tricky` 和 TOML `move = "e2e4:forced"`。
+- 新增 `scripts/prepare-release.sh`，检查版本文档、格式、测试、Clippy 和发布构建，暂存发布文件并输出手动提交命令。新增文件路径通过参数传入，跳过 `examples/` 下的新文件。
+
 ## 0.3.0 - 2026-12-25
 
 ### Changed

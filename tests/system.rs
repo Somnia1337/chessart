@@ -319,6 +319,8 @@ fn all_classifications_draw_inside_a_single_square_crop() {
     for (name, color) in [
         ("brilliant", [92, 167, 151]),
         ("great", [129, 148, 165]),
+        ("tricky", [130, 120, 190]),
+        ("forced", [144, 164, 138]),
         ("best", [134, 160, 106]),
         ("excellent", [134, 160, 106]),
         ("good", [144, 160, 127]),

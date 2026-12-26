@@ -7,6 +7,8 @@ use crate::board::Square;
 pub enum Classification {
     Brilliant,
     Great,
+    Tricky,
+    Forced,
     Best,
     Excellent,
     Good,
@@ -22,6 +24,8 @@ impl Classification {
         let rgb: u32 = match self {
             Self::Brilliant => 0x005c_a797,
             Self::Great => 0x0081_94a5,
+            Self::Tricky => 0x0082_78be,
+            Self::Forced => 0x0090_a48a,
             Self::Best | Self::Excellent => 0x0086_a06a,
             Self::Good => 0x0090_a07f,
             Self::Book => 0x00b0_9782,
@@ -38,6 +42,8 @@ impl Classification {
         match self {
             Self::Brilliant => include_str!("../assets/annotations/brilliant.svg"),
             Self::Great => include_str!("../assets/annotations/great.svg"),
+            Self::Tricky => include_str!("../assets/annotations/tricky.svg"),
+            Self::Forced => include_str!("../assets/annotations/forced.svg"),
             Self::Best => include_str!("../assets/annotations/best.svg"),
             Self::Excellent => include_str!("../assets/annotations/excellent.svg"),
             Self::Good => include_str!("../assets/annotations/good.svg"),

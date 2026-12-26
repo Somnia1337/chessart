@@ -1,6 +1,6 @@
 # chessart
 
-[v0.3.0 更新记录](CHANGELOG.md#030---2026-12-25)
+[v0.4.0 更新记录](CHANGELOG.md#040---2026-12-26)
 
 把 FEN 局面渲染为国际象棋棋盘图。指定 `-o board.svg` 可导出 SVG，默认生成 `board.png`。支持裁剪、黑白视角和走棋评注。
 
@@ -21,7 +21,7 @@ cargo run --release -- -c examples/21...Nxf3.toml -o examples/21...Nxf3.png
 
 从 v0.2.0 升级时，删除 TOML 中的 `start`、`end` 和 `annotation`，合并为 `move = "e5f3:brilliant"`。命令行同样改用 `--move e5f3:brilliant`。
 
-可选参数 `--move e2e4` 高亮起终点，`--move e2e4:brilliant` 额外显示终点角标。TOML 写作 `move = "e2e4:brilliant"`。每张图最多标记一步，评注名称见[走棋标记](docs/annotations.md)。
+可选参数 `--move e2e4` 高亮起终点，`--move e2e4:brilliant` 额外显示终点角标。TOML 写作 `move = "e2e4:brilliant"`。每张图最多标记一步，支持 `tricky`、`forced` 等 12 种评注，详见[走棋标记](docs/annotations.md)。
 
 走棋标记不会移动棋子。请用 FEN 指定需要展示的局面。支持 UCI 升变写法，如 `e7e8q`。
 
